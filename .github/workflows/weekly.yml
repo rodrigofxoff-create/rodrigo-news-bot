@@ -1,0 +1,41 @@
+name: Weekly high-impact news
+
+on:
+  schedule:
+    # 14:00 and 15:00 UTC on Sunday: one of them is 10 AM New York in summer
+    # and winter time; the script posts only once.
+    - cron: "0 14 * * 0"
+    - cron: "0 15 * * 0"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Post now, even if it's not Sunday 10 AM"
+        type: boolean
+        default: false
+
+concurrency:
+  group: bot-state
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node weekly.js
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          FORCE: ${{ inputs.force && '1' || '0' }}
+      - name: Remember this Sunday was posted
+        run: |
+          git config user.name "news-bot"
+          git config user.email "news-bot@users.noreply.github.com"
+          git add weekly-state.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "weekly state" && git pull --rebase && git push)
