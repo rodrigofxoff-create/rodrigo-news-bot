@@ -1,0 +1,44 @@
+name: Daily zones
+
+on:
+  schedule:
+    # 5 PM New York is 21:00 UTC in summer and 22:00 UTC in winter. Several
+    # runs because GitHub sometimes starts them late or skips one; the script
+    # waits for 5 PM and posts only once a day.
+    - cron: "7 21 * * 1-5"
+    - cron: "7 22 * * 1-5"
+    - cron: "37 22 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Post now, even if it's not 5 PM"
+        type: boolean
+        default: false
+
+concurrency:
+  group: bot-state
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install matplotlib requests
+      - run: python daily.py
+        env:
+          DAILY_WEBHOOK: ${{ secrets.DAILY_WEBHOOK }}
+          FORCE: ${{ inputs.force && '1' || '0' }}
+      - name: Remember today was posted
+        run: |
+          git config user.name "news-bot"
+          git config user.email "news-bot@users.noreply.github.com"
+          git add daily-state.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "daily state" && git pull --rebase && git push)
