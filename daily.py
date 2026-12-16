@@ -18,13 +18,14 @@ DRY = os.environ.get("DRY_RUN") == "1"
 FORCE = os.environ.get("FORCE") == "1"
 UA = {"User-Agent": "Mozilla/5.0 (rodrigo.trades daily zones)"}
 
-# Futures are shifted onto the spot / cash price so the levels match a broker's
-# CFD chart. "cash" is the Yahoo symbol, or "gold-api" for spot gold.
+# Gold and US30 futures are shifted onto the spot / cash price so the levels
+# match a broker's CFD chart ("cash" is the Yahoo symbol, or "gold-api" for spot
+# gold). NAS100 stays on the futures price.
 MARKETS = [
     {"key": "xau", "name": "Gold (XAUUSD)", "emoji": "🟡", "symbol": "GC=F", "cash": "gold-api", "dp": 2},
     {"key": "eur", "name": "EURUSD", "emoji": "🇪🇺", "symbol": "EURUSD=X", "cash": None, "dp": 5},
     {"key": "gbp", "name": "GBPUSD", "emoji": "🇬🇧", "symbol": "GBPUSD=X", "cash": None, "dp": 5},
-    {"key": "nas", "name": "NAS100", "emoji": "💻", "symbol": "NQ=F", "cash": "^NDX", "dp": 1},
+    {"key": "nas", "name": "NAS100 (NQ futures)", "emoji": "💻", "symbol": "NQ=F", "cash": None, "dp": 2, "tick": 0.25},
     {"key": "us30", "name": "US30", "emoji": "🏛️", "symbol": "YM=F", "cash": "^DJI", "dp": 0},
 ]
 
@@ -136,6 +137,9 @@ def analyse(m):
 
     recent = [b for b in hourly if session(b["t"]) >= session(days[-20]["t"])] if len(days) >= 20 else hourly
     above, below = zones(recent, atr, price)
+    if m.get("tick"):  # show zones on real price ticks (0.25 for NQ)
+        for zz in above + below:
+            zz[0], zz[1] = (round(v / m["tick"]) * m["tick"] for v in zz[:2])
 
     change = (price / prev["c"] - 1) * 100
     rng = today["h"] - today["l"]
